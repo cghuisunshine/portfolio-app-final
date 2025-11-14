@@ -1,0 +1,74 @@
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { createSlug } from "@/lib/utils";
+
+export default async function ProjectDetailPage({ params }) {
+  const { slug } = await params;
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+  const res = await fetch(`${baseUrl}/api/projects`, { cache: "no-store" });
+  const { projects } = await res.json();
+  const normalizedSlug = createSlug(slug);
+  const project = projects.find((p) => createSlug(p.title) === normalizedSlug);
+
+  if (!project) {
+    notFound();
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+      <div className="mb-8 space-y-3">
+        <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">
+          Project Detail
+        </p>
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+          {project.title}
+        </h1>
+      </div>
+
+      <div className="grid gap-10 lg:grid-cols-5">
+        <div className="space-y-5 lg:col-span-2">
+          <p className="text-base text-muted-foreground">
+            {project.description}
+          </p>
+          <div className="flex flex-wrap gap-2 text-xs uppercase tracking-wide text-muted-foreground">
+            {project.keywords.map((keyword) => (
+              <span
+                key={keyword}
+                className="rounded-full border border-border/60 px-3 py-1"
+              >
+                {keyword}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button asChild className="flex-1 sm:flex-none">
+              <a href={project.link} target="_blank" rel="noreferrer">
+                Visit Project
+              </a>
+            </Button>
+            <Button asChild variant="outline" className="flex-1 sm:flex-none">
+              <Link href="/projects">Back to Projects</Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3">
+          <div className="overflow-hidden rounded-2xl border border-border/70">
+            <Image
+              src={project.image}
+              alt={project.title}
+              width={1200}
+              height={800}
+              sizes="(min-width: 1024px) 60vw, 100vw"
+              className="h-full w-full object-cover"
+              priority
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

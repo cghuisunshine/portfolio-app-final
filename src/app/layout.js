@@ -1,6 +1,7 @@
 import { Roboto_Mono, Space_Grotesk } from "next/font/google";
 
 import "./globals.css";
+import { SiteNavBar } from "@/components/site-navbar";
 
 const primaryFont = Space_Grotesk({
   subsets: ["latin"],
@@ -28,6 +29,7 @@ export default function RootLayout({ children }) {
       <body
         className={`${primaryFont.variable} ${monoFont.variable} min-h-screen bg-background text-foreground antialiased`}
       >
+        <SiteNavBar />
         {children}
       </body>
     </html>
