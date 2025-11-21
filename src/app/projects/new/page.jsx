@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { toast } from "sonner";
 
 import {
   Form,
@@ -36,7 +37,6 @@ const newProjectSchema = z.object({
 
 export default function NewProjectPage() {
   const [draftKeyword, setDraftKeyword] = useState("");
-  const [status, setStatus] = useState({ type: null, message: "" });
   const form = useForm({
     resolver: zodResolver(newProjectSchema),
     defaultValues: {
@@ -49,7 +49,6 @@ export default function NewProjectPage() {
   });
 
   async function onSubmit(values) {
-    setStatus({ type: null, message: "" });
     const formData = new FormData();
     formData.append("title", values.title);
     formData.append("description", values.description);
@@ -57,7 +56,7 @@ export default function NewProjectPage() {
     formData.append("link", values.link);
     formData.append("keywords", JSON.stringify(values.keywords));
 
-    try {
+    const submitPromise = (async () => {
       const response = await fetch("/api/projects/new", {
         method: "POST",
         body: formData,
@@ -67,20 +66,25 @@ export default function NewProjectPage() {
       if (!response.ok) {
         throw new Error(payload.error ?? "Unable to save project.");
       }
+      return payload;
+    })();
 
+    toast.promise(submitPromise, {
+      loading: "Submitting your project...",
+      success: "Project received successfully",
+      error: (error) => error?.message ?? "Unable to save project.",
+    });
+
+    try {
+      await submitPromise;
       form.reset();
       setDraftKeyword("");
-      setStatus({
-        type: "success",
-        message: "Project submitted! (Persistence coming soon.)",
-      });
     } catch (error) {
-      setStatus({
-        type: "error",
-        message: error.message ?? "Something went wrong.",
-      });
+      console.error(error);
     }
   }
+
+  const { isSubmitting } = form.formState;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
@@ -253,20 +257,12 @@ export default function NewProjectPage() {
             }}
           />
 
-          {status.message ? (
-            <p
-              className={
-                status.type === "success"
-                  ? "text-sm font-medium text-emerald-500"
-                  : "text-sm font-medium text-destructive"
-              }
-            >
-              {status.message}
-            </p>
-          ) : null}
-
-          <Button type="submit" className="mt-2 w-full sm:w-auto">
-            Submit
+          <Button
+            type="submit"
+            className="mt-2 w-full sm:w-auto"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Submitting..." : "Submit"}
           </Button>
         </form>
       </Form>

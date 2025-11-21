@@ -1,4 +1,5 @@
 import { Roboto_Mono, Space_Grotesk } from "next/font/google";
+import { Toaster } from "sonner";
 
 import "./globals.css";
 import { SiteNavBar } from "@/components/site-navbar";
@@ -31,6 +32,11 @@ export default function RootLayout({ children }) {
       >
         <SiteNavBar />
         {children}
+        <Toaster
+          richColors
+          position="top-right"
+          toastOptions={{ duration: 4000 }}
+        />
       </body>
     </html>
   );
