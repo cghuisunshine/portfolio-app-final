@@ -13,6 +13,9 @@ const nextConfig = {
       },
     ],
   },
+  env: {
+    NEXT_PUBLIC_PROFILE_ROUTE: "/api/auth/me",
+  },
 };
 
 export default nextConfig;

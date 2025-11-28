@@ -1,0 +1,32 @@
+export const fallbackProjects = [
+  {
+    id: "00000000-0000-0000-0000-000000000001",
+    title: "Conway's Game of Life",
+    description: "Cellular automaton visualizer.",
+    image: "/images/placeholder-300x300.png",
+    link: "https://example.com/game-of-life",
+    keywords: ["algorithms", "simulation"],
+    createdAt: null,
+    updatedAt: null,
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000002",
+    title: "Generative Type Playground",
+    description: "Interactive typography experiments driven by user input.",
+    image: "/images/placeholder-300x300.png",
+    link: "https://example.com/generative-type",
+    keywords: ["creative coding", "interaction"],
+    createdAt: null,
+    updatedAt: null,
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000003",
+    title: "Inclusive Transit Map",
+    description: "Accessibility-focused redesign of a metro guidance system.",
+    image: "/images/placeholder-300x300.png",
+    link: "https://example.com/transit-map",
+    keywords: ["ux", "accessibility", "wayfinding"],
+    createdAt: null,
+    updatedAt: null,
+  },
+];

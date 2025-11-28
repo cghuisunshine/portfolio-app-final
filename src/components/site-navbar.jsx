@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUser } from "@auth0/nextjs-auth0/client";
 
 import {
   NavigationMenu,
@@ -16,11 +17,18 @@ const navItems = [
   { label: "Resume", href: "/resume" },
   { label: "Projects", href: "/projects" },
   { label: "Contact", href: "/contact" },
-  { label: "Login", href: "/login" },
 ];
 
 export function SiteNavBar() {
   const pathname = usePathname();
+  const { user } = useUser();
+
+  const userItems = user
+    ? [
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Logout", href: "/api/auth/logout" },
+      ]
+    : [{ label: "Login", href: "/api/auth/login" }];
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/90 backdrop-blur-xl">
@@ -33,7 +41,7 @@ export function SiteNavBar() {
         </Link>
         <NavigationMenu className="max-w-max">
           <NavigationMenuList className="gap-2">
-            {navItems.map((item) => (
+            {[...navItems, ...userItems].map((item) => (
               <NavigationMenuItem key={item.href}>
                 <NavigationMenuLink asChild>
                   <Link

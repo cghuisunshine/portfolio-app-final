@@ -1,37 +1,87 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { auth0 } from "@/lib/auth0";
+import { insertProject } from "@/lib/db";
+
+const projectSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().min(1),
+  image: z.string().url(),
+  link: z.string().url(),
+  keywords: z.array(z.string()).default([]),
+});
+
 export async function POST(request) {
   try {
-    const formData = await request.formData();
-    const title = formData.get("title");
-    const description = formData.get("description");
-    const img = formData.get("img") ?? formData.get("image");
-    const link = formData.get("link");
-    const keywordsRaw = formData.get("keywords");
+    await auth0.requireSession();
+  } catch {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
 
-    let keywords = [];
-    if (typeof keywordsRaw === "string" && keywordsRaw.length > 0) {
+  try {
+    const contentType = request.headers.get("content-type") ?? "";
+    let payload;
+
+    if (contentType.includes("application/json")) {
       try {
-        keywords = JSON.parse(keywordsRaw);
+        payload = await request.json();
       } catch {
-        keywords = keywordsRaw.split(",").map((word) => word.trim());
+        return NextResponse.json(
+          { message: "Invalid JSON payload" },
+          { status: 400 },
+        );
       }
+    } else {
+      const formData = await request.formData();
+      const keywordsRaw = formData.get("keywords");
+      let keywords = [];
+
+      if (typeof keywordsRaw === "string" && keywordsRaw.length > 0) {
+        try {
+          const parsed = JSON.parse(keywordsRaw);
+          if (Array.isArray(parsed)) {
+            keywords = parsed;
+          }
+        } catch {
+          keywords = keywordsRaw
+            .split(",")
+            .map((word) => word.trim())
+            .filter(Boolean);
+        }
+      }
+
+      payload = {
+        title: formData.get("title"),
+        description: formData.get("description"),
+        image: formData.get("image") ?? formData.get("img"),
+        link: formData.get("link"),
+        keywords,
+      };
     }
 
-    // FUTURE CONCERNS - you can ignore them now
-    // TODO: (recommended) validate here again with Zod
-    // TODO: persist to DB (Prisma/Drizzle/etc.)
-    // TODO: revalidatePath("/projects") after write (if using Next cache)
+    const parsed = projectSchema.safeParse(payload);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          message: "Invalid request data",
+          errors: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 },
+      );
+    }
 
-    console.log({ project: { title, description, img, link, keywords } });
+    const project = await insertProject(parsed.data);
 
-    return Response.json(
-      { ok: true, project: { title, description, img, link, keywords } },
+    return NextResponse.json(
+      { message: "Project created", data: project },
       { status: 201 },
     );
-  } catch (err) {
-    console.error(err);
-    return Response.json(
-      { ok: false, error: "Invalid payload" },
-      { status: 400 },
+  } catch (error) {
+    console.error("Create project error", error);
+    return NextResponse.json(
+      { message: "Unable to create project" },
+      { status: 500 },
     );
   }
 }

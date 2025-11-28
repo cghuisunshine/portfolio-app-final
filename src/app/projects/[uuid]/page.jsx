@@ -2,20 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DeleteProjectButton } from "@/components/project-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { createSlug } from "@/lib/utils";
+import { auth0 } from "@/lib/auth0";
+import { getProjectById } from "@/lib/db";
 
 export default async function ProjectDetailPage({ params }) {
-  const { slug } = await params;
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-  const res = await fetch(`${baseUrl}/api/projects`, { cache: "no-store" });
-  const { projects } = await res.json();
-  const normalizedSlug = createSlug(slug);
-  const project = projects.find((p) => createSlug(p.title) === normalizedSlug);
+  const { uuid } = await params;
+  const project = await getProjectById(uuid);
+  const session = await auth0.getSession();
 
   if (!project) {
     notFound();
   }
+
+  const canEdit = Boolean(session?.user);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
@@ -23,9 +25,22 @@ export default async function ProjectDetailPage({ params }) {
         <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">
           Project Detail
         </p>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          {project.title}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            {project.title}
+          </h1>
+          {canEdit ? (
+            <div className="flex flex-wrap gap-3">
+              <Button asChild size="sm">
+                <Link href={`/projects/${project.id}/edit`}>Edit</Link>
+              </Button>
+              <DeleteProjectButton
+                projectId={project.id}
+                redirectTo="/projects"
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid gap-10 lg:grid-cols-5">
@@ -34,13 +49,10 @@ export default async function ProjectDetailPage({ params }) {
             {project.description}
           </p>
           <div className="flex flex-wrap gap-2 text-xs uppercase tracking-wide text-muted-foreground">
-            {project.keywords.map((keyword) => (
-              <span
-                key={keyword}
-                className="rounded-full border border-border/60 px-3 py-1"
-              >
+            {(project.keywords ?? []).map((keyword) => (
+              <Badge key={keyword} variant="outline">
                 {keyword}
-              </span>
+              </Badge>
             ))}
           </div>
           <div className="flex flex-wrap gap-3 pt-2">
@@ -65,6 +77,7 @@ export default async function ProjectDetailPage({ params }) {
               sizes="(min-width: 1024px) 60vw, 100vw"
               className="h-full w-full object-cover"
               priority
+              unoptimized
             />
           </div>
         </div>

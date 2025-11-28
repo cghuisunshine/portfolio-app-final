@@ -8,9 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ProjectsNotFound() {
   const params = useParams();
-  const slug = params?.slug;
-  const message = slug
-    ? `We could not find a project matching "${slug}".`
+  const uuid = params?.uuid;
+  const message = uuid
+    ? `We could not find a project matching "${uuid}".`
     : "This project is missing or was removed.";
 
   return (
