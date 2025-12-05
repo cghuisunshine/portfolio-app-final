@@ -1,6 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
 
+import { getHero } from "@/lib/db";
+import { HERO_PLACEHOLDER_AVATAR, defaultHeroContent } from "@/lib/hero-defaults";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -8,26 +11,39 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   TypographyH1,
   TypographyLead,
   TypographyMuted,
 } from "@/components/ui/typography";
 
-const metrics = [
-  { label: "Years Designing", value: "5+" },
-  { label: "Projects Shipped", value: "28" },
-  { label: "Interfaces Audited", value: "120+" },
-];
+function normalizeHero(data = {}) {
+  const merged = {
+    ...defaultHeroContent,
+    ...data,
+  };
 
-const highlights = [
-  "Design systems & accessibility",
-  "Full-stack experiments",
-  "Story-driven presentations",
-];
+  const avatar =
+    typeof merged.avatar === "string" && merged.avatar.trim().length > 0
+      ? merged.avatar
+      : HERO_PLACEHOLDER_AVATAR;
 
-export function HeroSection() {
+  const longDescription = (merged.longDescription ?? "").toString().trim();
+  const paragraphs = longDescription.length > 0 ? longDescription.split(/\n+/) : [];
+
+  return {
+    avatar: avatar || HERO_PLACEHOLDER_AVATAR,
+    fullName: (merged.fullName ?? "").toString().trim() || defaultHeroContent.fullName,
+    shortDescription:
+      (merged.shortDescription ?? "").toString().trim() || defaultHeroContent.shortDescription,
+    longDescription,
+    paragraphs: paragraphs.filter((line) => line.trim().length > 0),
+  };
+}
+
+export async function HeroSection() {
+  const hero = normalizeHero(await getHero());
+
   return (
     <section
       aria-labelledby="hero-heading"
@@ -40,31 +56,18 @@ export function HeroSection() {
           </span>
           <CardTitle>
             <TypographyH1 id="hero-heading" className="text-balance">
-              Hi, I&apos;m Cheng. I craft delightful product stories for the
-              web.
+              {hero.fullName}
             </TypographyH1>
           </CardTitle>
           <CardDescription>
-            <TypographyLead>
-              Product designer turned creative technologist focused on fusing
-              motion, systems thinking, and inclusive research to build
-              trustworthy experiences.
+            <TypographyLead className="text-balance">
+              {hero.shortDescription}
             </TypographyLead>
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-10 px-8 pb-10 lg:flex-row lg:items-center">
+        <CardContent className="flex flex-col gap-10 px-8 pb-10 lg:flex-row lg:items-start">
           <div className="flex-1 space-y-6">
-            <ul className="flex flex-wrap gap-3 text-sm font-medium text-muted-foreground">
-              {highlights.map((item) => (
-                <li
-                  key={item}
-                  className="rounded-full border border-border/80 px-4 py-1 text-xs uppercase tracking-wide"
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
             <div className="flex flex-wrap gap-4">
               <Button size="lg" asChild>
                 <Link href="/resume">View Resume</Link>
@@ -73,27 +76,23 @@ export function HeroSection() {
                 <Link href="#projects">Explore Projects</Link>
               </Button>
             </div>
-            <dl className="grid grid-cols-1 gap-6 border-t border-dashed border-border/70 pt-6 sm:grid-cols-3">
-              {metrics.map((metric) => (
-                <div key={metric.label}>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {metric.label}
-                  </dt>
-                  <dd className="text-3xl font-semibold text-foreground">
-                    {metric.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <div className="space-y-3 text-base leading-relaxed text-muted-foreground">
+              {hero.paragraphs.length > 0 ? (
+                hero.paragraphs.map((line, index) => <p key={index}>{line}</p>)
+              ) : (
+                <p>{defaultHeroContent.longDescription}</p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-1 justify-center lg:justify-end">
             <div className="relative h-64 w-64 overflow-hidden rounded-3xl border border-white/40 bg-gradient-to-br from-slate-100 to-slate-200 shadow-2xl dark:from-slate-800 dark:to-slate-900">
               <Image
-                src="/profile.svg"
-                alt="Abstract illustration representing Cheng"
+                src={hero.avatar || HERO_PLACEHOLDER_AVATAR}
+                alt={`Portrait of ${hero.fullName}`}
                 fill
                 priority
+                unoptimized
                 className="object-cover"
                 sizes="(max-width: 1024px) 16rem, 20rem"
               />

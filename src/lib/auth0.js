@@ -16,6 +16,9 @@ export const auth0 = {
   middleware(request) {
     return client.middleware(request);
   },
+  withApiAuthRequired(handler) {
+    return client.withApiAuthRequired(handler);
+  },
   async getSession(request) {
     try {
       return await client.getSession(request);

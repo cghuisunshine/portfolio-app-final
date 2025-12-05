@@ -2,6 +2,7 @@
 
 import { neon } from "@neondatabase/serverless";
 
+import { HERO_PLACEHOLDER_AVATAR, defaultHeroContent } from "./hero-defaults";
 import { fallbackProjects } from "./projects-fallback";
 
 let sql = null;
@@ -42,6 +43,179 @@ function mapProject(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function normalizeHeroContent(content = {}) {
+  const merged = {
+    ...defaultHeroContent,
+    ...content,
+  };
+
+  const fullName = (merged.fullName ?? "").toString().trim().slice(0, 200);
+  const shortDescription = (merged.shortDescription ?? "")
+    .toString()
+    .trim()
+    .slice(0, 120);
+  const longDescription = (merged.longDescription ?? "")
+    .toString()
+    .trim()
+    .slice(0, 5000);
+
+  const avatarInput = typeof merged.avatar === "string" ? merged.avatar.trim() : "";
+  const avatar =
+    avatarInput && avatarInput !== HERO_PLACEHOLDER_AVATAR
+      ? avatarInput
+      : HERO_PLACEHOLDER_AVATAR;
+
+  return {
+    avatar,
+    fullName: fullName || defaultHeroContent.fullName,
+    shortDescription: shortDescription || defaultHeroContent.shortDescription,
+    longDescription: longDescription || defaultHeroContent.longDescription,
+  };
+}
+
+function mapHeroRow(row) {
+  if (!row) {
+    return {
+      ...defaultHeroContent,
+      id: null,
+      createdAt: null,
+      updatedAt: null,
+    };
+  }
+
+  const hero = normalizeHeroContent({
+    avatar: row.avatar,
+    fullName: row.full_name ?? row.fullName,
+    shortDescription: row.short_description ?? row.shortDescription,
+    longDescription: row.long_description ?? row.longDescription,
+  });
+
+  return {
+    id: row.id ?? null,
+    ...hero,
+    createdAt: row.created_at ?? row.createdAt ?? null,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
+  };
+}
+
+export async function ensureHeroTable() {
+  const client = getSql();
+  if (!client) {
+    return null;
+  }
+
+  await client`
+    create table if not exists hero (
+      id uuid primary key,
+      avatar text not null default '',
+      full_name text not null,
+      short_description text not null check (char_length(short_description) <= 120),
+      long_description text not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+  `;
+
+  const [{ count }] = await client`select count(*)::int as count from hero`;
+  if (Number(count) === 0) {
+    await seedHeroTable();
+  }
+  return client;
+}
+
+export async function seedHeroTable(seed = defaultHeroContent) {
+  const client = getSql();
+  if (!client) return null;
+
+  const normalized = normalizeHeroContent(seed);
+  const heroId = seed.id ?? crypto.randomUUID();
+
+  const [row] = await client`
+    insert into hero (id, avatar, full_name, short_description, long_description)
+    values (${heroId}, ${normalized.avatar}, ${normalized.fullName}, ${normalized.shortDescription}, ${normalized.longDescription})
+    on conflict (id) do nothing
+    returning id, avatar, full_name, short_description, long_description,
+              created_at as "createdAt", updated_at as "updatedAt";
+  `;
+
+  return mapHeroRow(row);
+}
+
+export async function getHero() {
+  try {
+    const client = await ensureHeroTable();
+    if (!client) {
+      console.warn("NEON_DB_URL not set, returning default hero content");
+      return mapHeroRow({ ...defaultHeroContent });
+    }
+
+    const [row] = await client`
+      select id,
+             avatar,
+             full_name,
+             short_description,
+             long_description,
+             created_at as "createdAt",
+             updated_at as "updatedAt"
+      from hero
+      order by created_at asc
+      limit 1;
+    `;
+
+    return row ? mapHeroRow(row) : mapHeroRow({ ...defaultHeroContent });
+  } catch (error) {
+    console.error("getHero error, returning default hero content", error);
+    return mapHeroRow({ ...defaultHeroContent });
+  }
+}
+
+export async function upsertHero(updates = {}) {
+  const client = await ensureHeroTable();
+  if (!client) {
+    throw new Error("NEON_DB_URL is not configured");
+  }
+
+  const current = await getHero();
+  const hero = normalizeHeroContent({
+    ...current,
+    ...updates,
+  });
+
+  const heroId = current?.id ?? crypto.randomUUID();
+
+  const [row] =
+    current?.id
+      ? await client`
+          update hero
+          set avatar = ${hero.avatar},
+              full_name = ${hero.fullName},
+              short_description = ${hero.shortDescription},
+              long_description = ${hero.longDescription},
+              updated_at = now()
+          where id = ${current.id}
+          returning id,
+                    avatar,
+                    full_name,
+                    short_description,
+                    long_description,
+                    created_at as "createdAt",
+                    updated_at as "updatedAt";
+        `
+      : await client`
+          insert into hero (id, avatar, full_name, short_description, long_description)
+          values (${heroId}, ${hero.avatar}, ${hero.fullName}, ${hero.shortDescription}, ${hero.longDescription})
+          returning id,
+                    avatar,
+                    full_name,
+                    short_description,
+                    long_description,
+                    created_at as "createdAt",
+                    updated_at as "updatedAt";
+        `;
+
+  return mapHeroRow(row ?? { ...hero, id: heroId });
 }
 
 export async function ensureProjectsTable() {

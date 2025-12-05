@@ -34,3 +34,21 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Environment & Auth0
+
+Set these values in `.env.local` and mirror them in Vercel:
+
+- `NEON_DB_URL`
+- `AUTH0_SECRET`
+- `AUTH0_BASE_URL` (`http://localhost:3000` locally; `https://your-app.vercel.app` in production)
+- `AUTH0_ISSUER_BASE_URL` (`https://<tenant>.us.auth0.com`)
+- `AUTH0_CLIENT_ID`
+- `AUTH0_CLIENT_SECRET`
+
+Auth0 application URLs to include for both localhost and your Vercel domain:
+
+- Allowed Callback URLs: `https://your-app.vercel.app/auth/callback`, `https://your-app.vercel.app/api/auth/callback`, `http://localhost:3000/auth/callback`, `http://localhost:3000/api/auth/callback`
+- Allowed Logout URLs: `https://your-app.vercel.app`, `http://localhost:3000`
+- Allowed Web Origins: `https://your-app.vercel.app`, `http://localhost:3000`
+- Allowed Login URLs: `https://your-app.vercel.app/auth/login`, `https://your-app.vercel.app/api/auth/login`, `http://localhost:3000/auth/login`, `http://localhost:3000/api/auth/login`
