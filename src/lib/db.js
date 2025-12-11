@@ -3,7 +3,9 @@
 import { neon } from "@neondatabase/serverless";
 
 import { HERO_PLACEHOLDER_AVATAR, defaultHeroContent } from "./hero-defaults";
+import { fallbackPosts } from "./blog-fallback";
 import { fallbackProjects } from "./projects-fallback";
+import { createSlug } from "./utils";
 
 let sql = null;
 
@@ -42,6 +44,26 @@ function mapProject(row) {
     keywords,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+function mapBlogPost(row) {
+  if (!row) return null;
+
+  const content = (row.content ?? "").toString();
+  const rawExcerpt =
+    typeof row.excerpt === "string" && row.excerpt.trim().length > 0
+      ? row.excerpt
+      : content.replace(/\s+/g, " ").trim().slice(0, 200);
+
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    content,
+    excerpt: rawExcerpt,
+    createdAt: row.created_at ?? row.createdAt ?? null,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null,
   };
 }
 
@@ -401,4 +423,178 @@ export async function deleteProject(id) {
   await ensureProjectsTable();
   const [row] = await client`delete from projects where id = ${id} returning *;`;
   return row ? mapProject(row) : null;
+}
+
+export async function ensureBlogPostsTable() {
+  const client = getSql();
+  if (!client) {
+    return null;
+  }
+
+  await client`
+    create table if not exists blog_posts (
+      id uuid primary key,
+      title text not null,
+      slug text not null unique,
+      content text not null,
+      excerpt text,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+  `;
+
+  return client;
+}
+
+export async function insertBlogPost(data) {
+  const client = getSql();
+  if (!client) {
+    throw new Error("NEON_DB_URL is not configured");
+  }
+
+  await ensureBlogPostsTable();
+
+  const baseSlug = createSlug(data.slug || data.title || "");
+  const fallbackSlug = `post-${Date.now()}`;
+  const rawSlug = baseSlug && baseSlug.trim().length > 0 ? baseSlug : fallbackSlug;
+
+  const existing = await client`
+    select slug
+    from blog_posts
+    where slug = ${rawSlug} or slug like ${rawSlug + "-%"}
+  `;
+
+  const existingSlugs = new Set(existing.map((row) => row.slug));
+  let finalSlug = rawSlug;
+
+  if (existingSlugs.has(rawSlug)) {
+    let counter = 2;
+    while (existingSlugs.has(`${rawSlug}-${counter}`)) {
+      counter += 1;
+    }
+    finalSlug = `${rawSlug}-${counter}`;
+  }
+
+  const id = crypto.randomUUID();
+
+  const [row] = await client`
+    insert into blog_posts (id, title, slug, content, excerpt)
+    values (${id}, ${data.title}, ${finalSlug}, ${data.content}, ${data.excerpt ?? null})
+    returning id,
+              title,
+              slug,
+              content,
+              excerpt,
+              created_at,
+              updated_at;
+  `;
+
+  return mapBlogPost(row);
+}
+
+export async function fetchBlogPosts({ page = 1, limit = 5 } = {}) {
+  const currentPage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+  const pageSize = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 5;
+
+  const client = getSql();
+  if (!client) {
+    const total = fallbackPosts.length;
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(currentPage, pageCount);
+    const start = (safePage - 1) * pageSize;
+    const end = start + pageSize;
+    const slice = fallbackPosts.slice(start, end).map((post) => mapBlogPost(post));
+
+    return {
+      posts: slice,
+      total,
+      page: safePage,
+      pageCount,
+    };
+  }
+
+  try {
+    await ensureBlogPostsTable();
+    const [{ count }] = await client`
+      select count(*)::int as count
+      from blog_posts
+    `;
+
+    const total = Number(count) || 0;
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(currentPage, pageCount);
+    const offset = (safePage - 1) * pageSize;
+
+    const rows = await client`
+      select id,
+             title,
+             slug,
+             content,
+             excerpt,
+             created_at,
+             updated_at
+      from blog_posts
+      order by created_at desc
+      limit ${pageSize} offset ${offset};
+    `;
+
+    return {
+      posts: rows.map((row) => mapBlogPost(row)),
+      total,
+      page: safePage,
+      pageCount,
+    };
+  } catch (error) {
+    console.error("fetchBlogPosts error, returning fallback posts", error);
+    const total = fallbackPosts.length;
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(currentPage, pageCount);
+    const start = (safePage - 1) * pageSize;
+    const end = start + pageSize;
+    const slice = fallbackPosts.slice(start, end).map((post) => mapBlogPost(post));
+
+    return {
+      posts: slice,
+      total,
+      page: safePage,
+      pageCount,
+    };
+  }
+}
+
+export async function getBlogPostBySlug(slug) {
+  if (!slug) return null;
+
+  const client = getSql();
+  if (!client) {
+    const fallbackHit = fallbackPosts.find((post) => post.slug === slug);
+    return fallbackHit ? mapBlogPost(fallbackHit) : null;
+  }
+
+  try {
+    await ensureBlogPostsTable();
+    const [row] = await client`
+      select id,
+             title,
+             slug,
+             content,
+             excerpt,
+             created_at,
+             updated_at
+      from blog_posts
+      where slug = ${slug}
+      limit 1;
+    `;
+
+    if (row) {
+      return mapBlogPost(row);
+    }
+
+    const fallbackHit = fallbackPosts.find((post) => post.slug === slug);
+    return fallbackHit ? mapBlogPost(fallbackHit) : null;
+  } catch (error) {
+    console.error("getBlogPostBySlug error", error);
+    const fallbackHit = fallbackPosts.find((post) => post.slug === slug);
+    return fallbackHit ? mapBlogPost(fallbackHit) : null;
+  }
 }

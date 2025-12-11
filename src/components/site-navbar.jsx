@@ -16,6 +16,7 @@ const navItems = [
   { label: "Home", href: "/" },
   { label: "Resume", href: "/resume" },
   { label: "Projects", href: "/projects" },
+  { label: "Blog", href: "/blog" },
   { label: "Contact", href: "/contact" },
 ];
 

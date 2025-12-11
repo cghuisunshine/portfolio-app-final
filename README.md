@@ -39,16 +39,17 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 Set these values in `.env.local` and mirror them in Vercel:
 
-- `NEON_DB_URL`
-- `AUTH0_SECRET`
-- `AUTH0_BASE_URL` (`http://localhost:3000` locally; `https://your-app.vercel.app` in production)
-- `AUTH0_ISSUER_BASE_URL` (`https://<tenant>.us.auth0.com`)
+- `APP_BASE_URL` (`http://localhost:3000` locally; `https://your-app.vercel.app` in production; this is what the SDK uses for redirect URLs)
+- `AUTH0_DOMAIN` (`<tenant>.us.auth0.com`)
 - `AUTH0_CLIENT_ID`
 - `AUTH0_CLIENT_SECRET`
+- `AUTH0_SECRET`
+- `NEON_DB_URL`
+- Optional compatibility vars: `AUTH0_BASE_URL`, `AUTH0_ISSUER_BASE_URL` (`https://<tenant>.us.auth0.com`)
 
 Auth0 application URLs to include for both localhost and your Vercel domain:
 
-- Allowed Callback URLs: `https://your-app.vercel.app/auth/callback`, `https://your-app.vercel.app/api/auth/callback`, `http://localhost:3000/auth/callback`, `http://localhost:3000/api/auth/callback`
+- Allowed Callback URLs (the app uses `/api/auth/callback`): `https://your-app.vercel.app/api/auth/callback`, `https://your-app.vercel.app/auth/callback`, `http://localhost:3000/api/auth/callback`, `http://localhost:3000/auth/callback`
 - Allowed Logout URLs: `https://your-app.vercel.app`, `http://localhost:3000`
 - Allowed Web Origins: `https://your-app.vercel.app`, `http://localhost:3000`
 - Allowed Login URLs: `https://your-app.vercel.app/auth/login`, `https://your-app.vercel.app/api/auth/login`, `http://localhost:3000/auth/login`, `http://localhost:3000/api/auth/login`
